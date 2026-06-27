@@ -68,17 +68,42 @@ export const getAdminOverview = createServerFn({ method: "GET" })
     };
   });
 
-export const listAllOrders = createServerFn({ method: "GET" })
+const listOrdersSchema = z.object({
+  status: z.enum(["all", "pending", "paid", "shipped", "delivered", "cancelled", "failed"]).optional().default("all"),
+  email: z.string().trim().max(255).optional().default(""),
+  from: z.string().optional().default(""), // ISO date yyyy-mm-dd
+  to: z.string().optional().default(""),
+  page: z.number().int().min(1).optional().default(1),
+  pageSize: z.number().int().min(5).max(100).optional().default(20),
+});
+
+export const listAllOrders = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((d: unknown) => listOrdersSchema.parse(d ?? {}))
+  .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
-    const { data, error } = await context.supabase
+    const { status, email, from, to, page, pageSize } = data;
+
+    let q = context.supabase
       .from("orders")
-      .select("id, order_number, status, total, created_at, customer_name, customer_email, tracking_number, carrier")
-      .order("created_at", { ascending: false })
-      .limit(200);
+      .select(
+        "id, order_number, status, total, created_at, customer_name, customer_email, tracking_number, carrier",
+        { count: "exact" },
+      )
+      .order("created_at", { ascending: false });
+
+    if (status && status !== "all") q = q.eq("status", status);
+    if (email) q = q.ilike("customer_email", `%${email}%`);
+    if (from) q = q.gte("created_at", new Date(from + "T00:00:00").toISOString());
+    if (to) q = q.lte("created_at", new Date(to + "T23:59:59").toISOString());
+
+    const fromIdx = (page - 1) * pageSize;
+    const toIdx = fromIdx + pageSize - 1;
+    q = q.range(fromIdx, toIdx);
+
+    const { data: rows, error, count } = await q;
     if (error) throw new Error(error.message);
-    return data ?? [];
+    return { rows: rows ?? [], total: count ?? 0, page, pageSize };
   });
 
 const updateSchema = z.object({
