@@ -49,14 +49,38 @@ function NotAdmin() {
   );
 }
 
+type OrderStatus = "all" | "pending" | "paid" | "shipped" | "delivered" | "cancelled" | "failed";
+
 function AdminDashboard() {
   const overviewFn = useServerFn(getAdminOverview);
   const ordersFn = useServerFn(listAllOrders);
   const updateFn = useServerFn(updateOrder);
   const qc = useQueryClient();
 
+  // Filter state
+  const [status, setStatus] = useState<OrderStatus>("all");
+  const [email, setEmail] = useState("");
+  const [emailInput, setEmailInput] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 20;
+
+  // Debounce email
+  useEffect(() => {
+    const t = setTimeout(() => { setEmail(emailInput.trim()); setPage(1); }, 300);
+    return () => clearTimeout(t);
+  }, [emailInput]);
+
   const { data: ov } = useQuery({ queryKey: ["admin", "overview"], queryFn: () => overviewFn() });
-  const { data: orders } = useQuery({ queryKey: ["admin", "orders"], queryFn: () => ordersFn() });
+  const { data: ordersData, isFetching } = useQuery({
+    queryKey: ["admin", "orders", { status, email, from, to, page, pageSize }],
+    queryFn: () => ordersFn({ data: { status, email, from, to, page, pageSize } }),
+  });
+
+  const orders = ordersData?.rows ?? [];
+  const total = ordersData?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   const update = useMutation({
     mutationFn: (v: { id: string; status: any; tracking_number?: string | null; carrier?: string | null }) =>
@@ -67,6 +91,10 @@ function AdminDashboard() {
     },
     onError: (e: any) => toast(e?.message ?? "Update failed"),
   });
+
+  const resetFilters = () => {
+    setStatus("all"); setEmail(""); setEmailInput(""); setFrom(""); setTo(""); setPage(1);
+  };
 
   const kpi = ov?.kpi ?? { totalRevenue: 0, totalOrders: 0, aov: 0, customers: 0 };
 
@@ -119,9 +147,48 @@ function AdminDashboard() {
           </div>
         </Card>
 
-        <Card title="Orders" subtitle={`${orders?.length ?? 0} most recent`}>
-          {(!orders || orders.length === 0) ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">No orders yet — place a test order from the storefront.</p>
+        <Card title="Orders" subtitle={`${total.toLocaleString("en-IN")} matching · page ${page} of ${totalPages}`}>
+          {/* Filters */}
+          <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div>
+              <label className="mb-1 block text-[11px] uppercase tracking-wider text-muted-foreground">Status</label>
+              <select
+                value={status}
+                onChange={(e) => { setStatus(e.target.value as OrderStatus); setPage(1); }}
+                className="w-full rounded-md border border-border bg-background px-2 py-2 text-xs"
+              >
+                {["all", "pending", "paid", "shipped", "delivered", "cancelled", "failed"].map(s => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+            </div>
+            <div className="lg:col-span-2">
+              <label className="mb-1 block text-[11px] uppercase tracking-wider text-muted-foreground">Customer email</label>
+              <input
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
+                placeholder="search by email…"
+                className="w-full rounded-md border border-border bg-background px-3 py-2 text-xs"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] uppercase tracking-wider text-muted-foreground">From</label>
+              <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }}
+                className="w-full rounded-md border border-border bg-background px-2 py-2 text-xs" />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] uppercase tracking-wider text-muted-foreground">To</label>
+              <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }}
+                className="w-full rounded-md border border-border bg-background px-2 py-2 text-xs" />
+            </div>
+          </div>
+          <div className="mb-3 flex items-center justify-between">
+            <button onClick={resetFilters} className="text-xs text-muted-foreground underline">Reset filters</button>
+            {isFetching && <span className="text-xs text-muted-foreground">Loading…</span>}
+          </div>
+
+          {orders.length === 0 ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">No orders match these filters.</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -137,11 +204,31 @@ function AdminDashboard() {
                   </tr>
                 </thead>
                 <tbody>
-                  {orders.map(o => <OrderRow key={o.id} order={o} onSave={(v) => update.mutate(v)} saving={update.isPending} />)}
+                  {orders.map((o: any) => <OrderRow key={o.id} order={o} onSave={(v) => update.mutate(v)} saving={update.isPending} />)}
                 </tbody>
               </table>
             </div>
           )}
+
+          {/* Pagination */}
+          <div className="mt-4 flex items-center justify-between text-xs">
+            <span className="text-muted-foreground">
+              Showing {orders.length === 0 ? 0 : (page - 1) * pageSize + 1}–{(page - 1) * pageSize + orders.length} of {total}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                disabled={page <= 1}
+                onClick={() => setPage(p => Math.max(1, p - 1))}
+                className="rounded-md border border-border px-3 py-1.5 disabled:opacity-40"
+              >Prev</button>
+              <span className="px-2">Page {page} / {totalPages}</span>
+              <button
+                disabled={page >= totalPages}
+                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                className="rounded-md border border-border px-3 py-1.5 disabled:opacity-40"
+              >Next</button>
+            </div>
+          </div>
         </Card>
       </div>
     </div>
