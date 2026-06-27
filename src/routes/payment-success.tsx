@@ -40,8 +40,12 @@ function SuccessPage() {
       </div>
 
       <div className="mt-8 flex flex-wrap justify-center gap-3">
-        <Link to="/shop" className="rounded-full bg-ink px-8 py-3 text-sm font-semibold uppercase tracking-wider text-cream">Continue shopping</Link>
-        <Link to="/" className="rounded-full border border-border px-8 py-3 text-sm font-semibold uppercase tracking-wider">Back home</Link>
+        {orderId && /^[0-9a-f-]{36}$/i.test(orderId) ? (
+          <Link to="/orders/$id" params={{ id: orderId }} className="rounded-full bg-ink px-8 py-3 text-sm font-semibold uppercase tracking-wider text-cream">Track this order</Link>
+        ) : (
+          <Link to="/orders" className="rounded-full bg-ink px-8 py-3 text-sm font-semibold uppercase tracking-wider text-cream">My orders</Link>
+        )}
+        <Link to="/shop" className="rounded-full border border-border px-8 py-3 text-sm font-semibold uppercase tracking-wider">Continue shopping</Link>
       </div>
     </div>
   );
