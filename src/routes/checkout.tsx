@@ -1,10 +1,13 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useCart } from "@/lib/cart";
 import { formatINR } from "@/lib/products";
 import { GATEWAYS, startPayment, type GatewayId, type CustomerInfo } from "@/lib/payments";
 import { Lock, ShieldCheck, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { useServerFn } from "@tanstack/react-start";
+import { createOrder } from "@/lib/orders.functions";
 
 export const Route = createFileRoute("/checkout")({
   head: () => ({ meta: [{ title: "Checkout — Maaya" }] }),
@@ -16,9 +19,18 @@ function CheckoutPage() {
   const { cartItems, subtotal, clearCart } = useCart();
   const [gateway, setGateway] = useState<GatewayId>("razorpay");
   const [processing, setProcessing] = useState(false);
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const createOrderFn = useServerFn(createOrder);
   const [c, setC] = useState<CustomerInfo>({
     name: "", email: "", phone: "", address: "", city: "", state: "", pincode: "",
   });
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      setSignedIn(!!data.user);
+      if (data.user?.email) setC(p => ({ ...p, email: data.user!.email! }));
+    });
+  }, []);
 
   const shipping = subtotal > 2999 || subtotal === 0 ? 0 : 199;
   const gst = Math.round(subtotal * 0.05);
@@ -34,6 +46,19 @@ function CheckoutPage() {
     );
   }
 
+  if (signedIn === false) {
+    return (
+      <div className="mx-auto max-w-md px-6 py-24 text-center">
+        <Lock className="mx-auto h-10 w-10 text-[var(--gold)]" />
+        <h1 className="mt-4 font-display text-3xl">Sign in to checkout</h1>
+        <p className="mt-3 text-sm text-muted-foreground">Create an account or sign in to place your order and track delivery.</p>
+        <Link to="/auth" search={{ redirect: "/checkout" }} className="mt-6 inline-block rounded-full bg-ink px-8 py-3 text-sm font-semibold uppercase tracking-wider text-cream">
+          Sign in to continue
+        </Link>
+      </div>
+    );
+  }
+
   const update = (k: keyof CustomerInfo) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setC(prev => ({ ...prev, [k]: e.target.value }));
 
@@ -43,21 +68,42 @@ function CheckoutPage() {
   const pay = async () => {
     if (!valid) { toast("Please complete all shipping fields"); return; }
     setProcessing(true);
-    const orderId = "MAAYA" + Date.now().toString().slice(-8);
+    const tempId = "MAAYA" + Date.now().toString().slice(-8);
     await startPayment(gateway, {
       amount: total,
-      orderId,
+      orderId: tempId,
       customer: c,
-      onSuccess: (paymentId) => {
-        clearCart();
-        navigate({ to: "/payment-success", search: { orderId, paymentId, gateway, amount: total } });
+      onSuccess: async (paymentId) => {
+        try {
+          const res = await createOrderFn({
+            data: {
+              subtotal, shipping, gst, total,
+              gateway, payment_id: paymentId,
+              customer: c,
+              items: cartItems.map(({ product, qty }) => ({
+                product_id: product.id,
+                product_name: product.name,
+                product_image: product.image,
+                unit_price: product.price,
+                quantity: qty,
+              })),
+            },
+          });
+          clearCart();
+          navigate({ to: "/payment-success", search: { orderId: res.id, paymentId, gateway, amount: total } });
+        } catch (e: any) {
+          setProcessing(false);
+          toast(e?.message ?? "Order could not be saved");
+          navigate({ to: "/payment-failure", search: { orderId: tempId, gateway, reason: "Order persistence failed: " + (e?.message ?? "unknown") } });
+        }
       },
       onFailure: (reason) => {
         setProcessing(false);
-        navigate({ to: "/payment-failure", search: { orderId, gateway, reason } });
+        navigate({ to: "/payment-failure", search: { orderId: tempId, gateway, reason } });
       },
     });
   };
+
 
   return (
     <div className="mx-auto max-w-7xl px-6 py-14 md:px-8">
