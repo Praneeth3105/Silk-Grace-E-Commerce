@@ -91,9 +91,9 @@ function CartPage() {
           <p className="mt-2 text-[11px] text-muted-foreground">Try <span className="font-mono">MAAYA10</span> for 10% off.</p>
           <div className="my-5 shimmer-divider" />
           <Row label="Total" value={formatINR(total)} bold />
-          <button className="mt-6 w-full rounded-full bg-ink py-3.5 text-sm font-semibold uppercase tracking-wider text-cream hover:shadow-[var(--shadow-luxe)]">
+          <Link to="/checkout" className="mt-6 block w-full rounded-full bg-ink py-3.5 text-center text-sm font-semibold uppercase tracking-wider text-cream hover:shadow-[var(--shadow-luxe)]">
             Checkout
-          </button>
+          </Link>
           <Link to="/shop" className="mt-3 block text-center text-xs underline">Continue shopping</Link>
         </aside>
       </div>
