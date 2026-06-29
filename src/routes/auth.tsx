@@ -26,7 +26,7 @@ const signUpSchema = signInSchema.extend({
 function AuthPage() {
   const navigate = useNavigate();
   const { redirect } = Route.useSearch();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({ email: "", password: "", fullName: "" });
 
@@ -53,7 +53,7 @@ function AuthPage() {
         if (error) { toast(error.message); return; }
         toast("Welcome back");
         navigate({ to: safeRedirect(redirect) });
-      } else {
+      } else if (mode === "signup") {
         const parsed = signUpSchema.safeParse(form);
         if (!parsed.success) { toast(parsed.error.issues[0].message); return; }
         const { error } = await supabase.auth.signUp({
@@ -65,7 +65,16 @@ function AuthPage() {
           },
         });
         if (error) { toast(error.message); return; }
-        toast("Account created. Check your email to confirm, then sign in.");
+        toast("Account created. You can sign in now.");
+        setMode("signin");
+      } else {
+        const emailParsed = z.string().trim().email().safeParse(form.email);
+        if (!emailParsed.success) { toast("Enter a valid email"); return; }
+        const { error } = await supabase.auth.resetPasswordForEmail(emailParsed.data, {
+          redirectTo: `${window.location.origin}/reset-password`,
+        });
+        if (error) { toast(error.message); return; }
+        toast("Password reset link sent. Check your email.");
         setMode("signin");
       }
     } finally { setLoading(false); }
@@ -95,14 +104,27 @@ function AuthPage() {
             <Field icon={User} label="Full name" value={form.fullName} onChange={onChange("fullName")} autoComplete="name" />
           )}
           <Field icon={Mail} label="Email" type="email" value={form.email} onChange={onChange("email")} autoComplete="email" />
-          <Field icon={Lock} label="Password" type="password" value={form.password} onChange={onChange("password")} autoComplete={mode === "signin" ? "current-password" : "new-password"} />
+          {mode !== "forgot" && (
+            <Field icon={Lock} label="Password" type="password" value={form.password} onChange={onChange("password")} autoComplete={mode === "signin" ? "current-password" : "new-password"} />
+          )}
 
           <button
             type="submit" disabled={loading}
             className="w-full rounded-full bg-ink py-3 text-sm font-semibold uppercase tracking-wider text-cream hover:shadow-[var(--shadow-luxe)] disabled:opacity-60"
           >
-            {loading ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
+            {loading ? "Please wait…" : mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link"}
           </button>
+
+          {mode === "signin" && (
+            <button type="button" onClick={() => setMode("forgot")} className="block w-full text-center text-xs text-muted-foreground underline">
+              Forgot password?
+            </button>
+          )}
+          {mode === "forgot" && (
+            <button type="button" onClick={() => setMode("signin")} className="block w-full text-center text-xs text-muted-foreground underline">
+              Back to sign in
+            </button>
+          )}
         </form>
 
         <p className="mt-5 text-center text-[11px] text-muted-foreground">
