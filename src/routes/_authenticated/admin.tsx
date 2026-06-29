@@ -11,6 +11,8 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { formatINR } from "@/lib/products";
 import { getAdminOverview, listAllOrders, updateOrder, isCurrentUserAdmin } from "@/lib/admin.functions";
+import { listProductsPublic, upsertProduct, deleteProduct } from "@/lib/products.functions";
+import { Pencil, Trash2, Plus as PlusIcon } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/admin")({
