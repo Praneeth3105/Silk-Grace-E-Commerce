@@ -102,6 +102,7 @@ function Marquee() {
 }
 
 function Categories() {
+  const { products } = useCatalog();
   return (
     <section className="mx-auto max-w-7xl px-6 py-20 md:px-8">
       <SectionTitle eyebrow="Shop by craft" title="The Atelier" />
@@ -135,6 +136,7 @@ function Categories() {
 }
 
 function FeaturedCollection() {
+  const { products } = useCatalog();
   return (
     <section className="mx-auto max-w-7xl px-6 pb-20 md:px-8">
       <SectionTitle eyebrow="New arrivals" title="Woven this season" cta={{ label: "View all", to: "/shop" }} />
@@ -193,6 +195,7 @@ function Countdown() {
 }
 
 function BestSellers() {
+  const { products } = useCatalog();
   return (
     <section className="mx-auto max-w-7xl px-6 py-20 md:px-8">
       <SectionTitle eyebrow="Loved by you" title="Bestsellers" cta={{ label: "Shop all", to: "/shop" }} />
@@ -231,6 +234,7 @@ function Testimonials() {
 }
 
 function InstagramGrid() {
+  const { products } = useCatalog();
   return (
     <section className="mx-auto max-w-7xl px-6 py-20 md:px-8">
       <SectionTitle eyebrow="@maaya.atelier" title="Follow the journey" />
