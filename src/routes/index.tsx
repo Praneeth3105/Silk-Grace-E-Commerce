@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import hero from "@/assets/hero-saree.jpg";
 import collectionBanner from "@/assets/collection-banner.jpg";
-import { products, categories } from "@/lib/products";
+import { categories } from "@/lib/products";
+import { useCatalog } from "@/lib/catalog";
 import { ProductCard } from "@/components/site/ProductCard";
 import { useEffect, useState } from "react";
 import { ArrowRight, Award, Sparkles, Truck } from "lucide-react";

@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCart } from "@/lib/cart";
-import { products } from "@/lib/products";
+import { useCatalog } from "@/lib/catalog";
 import { ProductCard } from "@/components/site/ProductCard";
 import { Heart } from "lucide-react";
 
@@ -11,6 +11,7 @@ export const Route = createFileRoute("/wishlist")({
 
 function WishlistPage() {
   const { wishlist } = useCart();
+  const { products } = useCatalog();
   const items = products.filter(p => wishlist.includes(p.id));
 
   return (
