@@ -15,7 +15,7 @@ const customerSchema = z.object({
 const itemSchema = z.object({
   product_id: z.string().min(1),
   product_name: z.string().min(1).max(200),
-  product_image: z.string().url().optional().nullable(),
+  product_image: z.string().max(1000).optional().nullable(),
   unit_price: z.number().nonnegative(),
   quantity: z.number().int().positive(),
 });
