@@ -232,6 +232,264 @@ function AdminDashboard() {
             </div>
           </div>
         </Card>
+
+        <ProductsManager />
+      </div>
+    </div>
+  );
+}
+
+type ProductForm = {
+  id: string;
+  name: string;
+  category: "Silk" | "Cotton" | "Designer" | "Wedding";
+  fabric: string;
+  color: string;
+  price: string;
+  mrp: string;
+  image: string;
+  sku: string;
+  description: string;
+  badge: string;
+  care: string;
+  in_stock: boolean;
+  sort_order: string;
+};
+
+const emptyForm: ProductForm = {
+  id: "", name: "", category: "Silk", fabric: "", color: "",
+  price: "", mrp: "", image: "", sku: "", description: "",
+  badge: "", care: "", in_stock: true, sort_order: "0",
+};
+
+function ProductsManager() {
+  const listFn = useServerFn(listProductsPublic);
+  const upsertFn = useServerFn(upsertProduct);
+  const deleteFn = useServerFn(deleteProduct);
+  const qc = useQueryClient();
+
+  const { data, isFetching } = useQuery({
+    queryKey: ["admin", "products"],
+    queryFn: () => listFn(),
+  });
+  const rows = data?.rows ?? [];
+
+  const [editing, setEditing] = useState<ProductForm | null>(null);
+  const [showForm, setShowForm] = useState(false);
+
+  const save = useMutation({
+    mutationFn: (p: ProductForm) => upsertFn({ data: {
+      id: p.id.trim(),
+      name: p.name.trim(),
+      category: p.category,
+      fabric: p.fabric.trim(),
+      color: p.color.trim(),
+      price: Number(p.price),
+      mrp: Number(p.mrp),
+      image: p.image.trim(),
+      sku: p.sku.trim(),
+      description: p.description.trim(),
+      badge: p.badge.trim() || null,
+      care: p.care.split("\n").map(s => s.trim()).filter(Boolean),
+      in_stock: p.in_stock,
+      sort_order: Number(p.sort_order) || 0,
+      rating: 4.5,
+      reviews: 0,
+    } }),
+    onSuccess: () => {
+      toast("Product saved");
+      setShowForm(false); setEditing(null);
+      qc.invalidateQueries({ queryKey: ["admin", "products"] });
+      qc.invalidateQueries({ queryKey: ["catalog", "products"] });
+    },
+    onError: (e: any) => toast(e?.message ?? "Save failed"),
+  });
+
+  const remove = useMutation({
+    mutationFn: (id: string) => deleteFn({ data: { id } }),
+    onSuccess: () => {
+      toast("Product deleted");
+      qc.invalidateQueries({ queryKey: ["admin", "products"] });
+      qc.invalidateQueries({ queryKey: ["catalog", "products"] });
+    },
+    onError: (e: any) => toast(e?.message ?? "Delete failed"),
+  });
+
+  const startNew = () => {
+    setEditing({ ...emptyForm });
+    setShowForm(true);
+  };
+
+  const startEdit = (r: any) => {
+    setEditing({
+      id: r.id, name: r.name, category: r.category,
+      fabric: r.fabric, color: r.color,
+      price: String(r.price), mrp: String(r.mrp),
+      image: r.image, sku: r.sku, description: r.description,
+      badge: r.badge ?? "",
+      care: Array.isArray(r.care) ? r.care.join("\n") : "",
+      in_stock: r.in_stock !== false,
+      sort_order: String(r.sort_order ?? 0),
+    });
+    setShowForm(true);
+  };
+
+  return (
+    <Card title="Products" subtitle={`${rows.length} item${rows.length === 1 ? "" : "s"} in catalog`}>
+      <div className="mb-3 flex items-center justify-between">
+        <button onClick={startNew} className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-xs font-semibold uppercase tracking-wider text-cream">
+          <PlusIcon className="h-3 w-3" /> Add product
+        </button>
+        {isFetching && <span className="text-xs text-muted-foreground">Loading…</span>}
+      </div>
+
+      {rows.length === 0 ? (
+        <p className="py-10 text-center text-sm text-muted-foreground">No products yet. Add your first.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+                <th className="py-2 pr-3">Image</th>
+                <th className="py-2 pr-3">Name</th>
+                <th className="py-2 pr-3">Category</th>
+                <th className="py-2 pr-3">Price</th>
+                <th className="py-2 pr-3">SKU</th>
+                <th className="py-2 pr-3">Stock</th>
+                <th className="py-2 pr-3"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r: any) => (
+                <tr key={r.id} className="border-b border-border align-middle">
+                  <td className="py-2 pr-3">
+                    <img src={r.image} alt="" className="h-12 w-12 rounded object-cover bg-muted" onError={(e) => { (e.currentTarget as HTMLImageElement).style.opacity = "0.3"; }} />
+                  </td>
+                  <td className="py-2 pr-3">
+                    <div className="font-medium">{r.name}</div>
+                    <div className="text-xs text-muted-foreground font-mono">{r.id}</div>
+                  </td>
+                  <td className="py-2 pr-3 text-xs">{r.category}</td>
+                  <td className="py-2 pr-3 font-semibold">{formatINR(Number(r.price))}</td>
+                  <td className="py-2 pr-3 font-mono text-xs">{r.sku}</td>
+                  <td className="py-2 pr-3">
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${r.in_stock ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}`}>
+                      {r.in_stock ? "In stock" : "Out"}
+                    </span>
+                  </td>
+                  <td className="py-2 pr-3">
+                    <div className="flex items-center gap-2">
+                      <button onClick={() => startEdit(r)} className="rounded-md border border-border p-1.5" title="Edit"><Pencil className="h-3.5 w-3.5" /></button>
+                      <button
+                        onClick={() => { if (confirm(`Delete "${r.name}"?`)) remove.mutate(r.id); }}
+                        className="rounded-md border border-border p-1.5 text-rose-600" title="Delete"
+                      ><Trash2 className="h-3.5 w-3.5" /></button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {showForm && editing && (
+        <ProductForm
+          value={editing}
+          isEdit={rows.some((r: any) => r.id === editing.id)}
+          saving={save.isPending}
+          onChange={setEditing}
+          onCancel={() => { setShowForm(false); setEditing(null); }}
+          onSave={() => save.mutate(editing)}
+        />
+      )}
+    </Card>
+  );
+}
+
+function ProductForm({ value, isEdit, saving, onChange, onCancel, onSave }: {
+  value: ProductForm;
+  isEdit: boolean;
+  saving: boolean;
+  onChange: (v: ProductForm) => void;
+  onCancel: () => void;
+  onSave: () => void;
+}) {
+  const set = <K extends keyof ProductForm>(k: K, v: ProductForm[K]) => onChange({ ...value, [k]: v });
+  const inp = "w-full rounded-md border border-border bg-background px-3 py-2 text-sm";
+  const lbl = "mb-1 block text-[11px] uppercase tracking-wider text-muted-foreground";
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4" onClick={onCancel}>
+      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-background p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
+        <h3 className="font-display text-2xl">{isEdit ? "Edit product" : "Add product"}</h3>
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <label className={lbl}>Slug / ID <span className="text-rose-600">*</span></label>
+            <input className={inp + " font-mono"} value={value.id} onChange={e => set("id", e.target.value)} disabled={isEdit} placeholder="e.g. royal-banarasi-red" />
+            <p className="mt-1 text-[10px] text-muted-foreground">Lowercase letters, numbers, dashes. Used in the product URL.</p>
+          </div>
+          <div className="sm:col-span-2">
+            <label className={lbl}>Name *</label>
+            <input className={inp} value={value.name} onChange={e => set("name", e.target.value)} />
+          </div>
+          <div>
+            <label className={lbl}>Category *</label>
+            <select className={inp} value={value.category} onChange={e => set("category", e.target.value as any)}>
+              {["Silk", "Cotton", "Designer", "Wedding"].map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className={lbl}>SKU *</label>
+            <input className={inp} value={value.sku} onChange={e => set("sku", e.target.value)} />
+          </div>
+          <div>
+            <label className={lbl}>Fabric *</label>
+            <input className={inp} value={value.fabric} onChange={e => set("fabric", e.target.value)} />
+          </div>
+          <div>
+            <label className={lbl}>Color *</label>
+            <input className={inp} value={value.color} onChange={e => set("color", e.target.value)} />
+          </div>
+          <div>
+            <label className={lbl}>Price (₹) *</label>
+            <input className={inp} type="number" min="0" value={value.price} onChange={e => set("price", e.target.value)} />
+          </div>
+          <div>
+            <label className={lbl}>MRP (₹) *</label>
+            <input className={inp} type="number" min="0" value={value.mrp} onChange={e => set("mrp", e.target.value)} />
+          </div>
+          <div className="sm:col-span-2">
+            <label className={lbl}>Image URL *</label>
+            <input className={inp} value={value.image} onChange={e => set("image", e.target.value)} placeholder="https://… or /uploads/..." />
+          </div>
+          <div>
+            <label className={lbl}>Badge (optional)</label>
+            <input className={inp} value={value.badge} onChange={e => set("badge", e.target.value)} placeholder="e.g. Bestseller" />
+          </div>
+          <div>
+            <label className={lbl}>Sort order</label>
+            <input className={inp} type="number" value={value.sort_order} onChange={e => set("sort_order", e.target.value)} />
+          </div>
+          <div className="sm:col-span-2">
+            <label className={lbl}>Description *</label>
+            <textarea className={inp + " min-h-[80px]"} value={value.description} onChange={e => set("description", e.target.value)} />
+          </div>
+          <div className="sm:col-span-2">
+            <label className={lbl}>Care instructions (one per line)</label>
+            <textarea className={inp + " min-h-[60px]"} value={value.care} onChange={e => set("care", e.target.value)} placeholder="Dry clean only&#10;Store folded in muslin" />
+          </div>
+          <div className="sm:col-span-2 flex items-center gap-2">
+            <input id="in_stock" type="checkbox" checked={value.in_stock} onChange={e => set("in_stock", e.target.checked)} />
+            <label htmlFor="in_stock" className="text-sm">In stock</label>
+          </div>
+        </div>
+        <div className="mt-6 flex items-center justify-end gap-2">
+          <button onClick={onCancel} className="rounded-full border border-border px-5 py-2 text-xs font-semibold uppercase tracking-wider">Cancel</button>
+          <button onClick={onSave} disabled={saving} className="rounded-full bg-ink px-5 py-2 text-xs font-semibold uppercase tracking-wider text-cream disabled:opacity-50">
+            {saving ? "Saving…" : "Save product"}
+          </button>
+        </div>
       </div>
     </div>
   );
