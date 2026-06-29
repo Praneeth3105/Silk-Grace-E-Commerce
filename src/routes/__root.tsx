@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { CartProvider } from "@/lib/cart";
+import { CatalogProvider } from "@/lib/catalog";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { WhatsAppButton } from "@/components/site/WhatsAppButton";
@@ -139,16 +140,18 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <CartProvider>
-        <SiteHeader />
-        <main className="min-h-[60vh]">
-          <Outlet />
-        </main>
-        <SiteFooter />
-        <WhatsAppButton />
-        <BackToTop />
-        <Toaster />
-      </CartProvider>
+      <CatalogProvider>
+        <CartProvider>
+          <SiteHeader />
+          <main className="min-h-[60vh]">
+            <Outlet />
+          </main>
+          <SiteFooter />
+          <WhatsAppButton />
+          <BackToTop />
+          <Toaster />
+        </CartProvider>
+      </CatalogProvider>
     </QueryClientProvider>
   );
 }

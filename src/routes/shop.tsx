@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ProductCard } from "@/components/site/ProductCard";
-import { products } from "@/lib/products";
+import { useCatalog } from "@/lib/catalog";
 import { Filter } from "lucide-react";
 
 export const Route = createFileRoute("/shop")({
@@ -21,6 +21,7 @@ const cats = ["All", "Silk", "Cotton", "Designer", "Wedding"] as const;
 const sorts = ["Featured", "Price: Low to High", "Price: High to Low", "Top Rated"] as const;
 
 function Shop() {
+  const { products } = useCatalog();
   const [cat, setCat] = useState<(typeof cats)[number]>("All");
   const [sort, setSort] = useState<(typeof sorts)[number]>("Featured");
 
@@ -30,7 +31,7 @@ function Shop() {
     if (sort === "Price: High to Low") l = [...l].sort((a, b) => b.price - a.price);
     if (sort === "Top Rated") l = [...l].sort((a, b) => b.rating - a.rating);
     return l;
-  }, [cat, sort]);
+  }, [cat, sort, products]);
 
   return (
     <>

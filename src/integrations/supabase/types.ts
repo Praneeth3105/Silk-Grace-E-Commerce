@@ -127,6 +127,69 @@ export type Database = {
         }
         Relationships: []
       }
+      products: {
+        Row: {
+          badge: string | null
+          care: string[]
+          category: string
+          color: string
+          created_at: string
+          description: string
+          fabric: string
+          id: string
+          image: string
+          in_stock: boolean
+          mrp: number
+          name: string
+          price: number
+          rating: number
+          reviews: number
+          sku: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          badge?: string | null
+          care?: string[]
+          category: string
+          color: string
+          created_at?: string
+          description: string
+          fabric: string
+          id: string
+          image: string
+          in_stock?: boolean
+          mrp: number
+          name: string
+          price: number
+          rating?: number
+          reviews?: number
+          sku: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          badge?: string | null
+          care?: string[]
+          category?: string
+          color?: string
+          created_at?: string
+          description?: string
+          fabric?: string
+          id?: string
+          image?: string
+          in_stock?: boolean
+          mrp?: number
+          name?: string
+          price?: number
+          rating?: number
+          reviews?: number
+          sku?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string

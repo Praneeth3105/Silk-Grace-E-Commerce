@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
-import { getProduct, products, formatINR } from "@/lib/products";
+import { getProduct, formatINR } from "@/lib/products";
+import { useCatalog } from "@/lib/catalog";
 import { useCart } from "@/lib/cart";
 import { ProductCard } from "@/components/site/ProductCard";
 import { Heart, Minus, Plus, ShoppingBag, Truck, RefreshCw, ShieldCheck } from "lucide-react";
@@ -26,7 +27,8 @@ export const Route = createFileRoute("/product/$id")({
 
 function ProductPage() {
   const { id } = useParams({ from: "/product/$id" });
-  const product = getProduct(id);
+  const { products, getProduct: getCatalog } = useCatalog();
+  const product = getCatalog(id) ?? getProduct(id);
   const { addToCart, toggleWishlist, isWished } = useCart();
   const [qty, setQty] = useState(1);
   const [pincode, setPincode] = useState("");

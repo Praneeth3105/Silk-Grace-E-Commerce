@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { products, type Product } from "./products";
+import type { Product } from "./products";
+import { useCatalog } from "./catalog";
 
 type CartItem = { id: string; qty: number };
 
@@ -24,6 +25,7 @@ const KEY_CART = "maaya.cart";
 const KEY_WISH = "maaya.wish";
 
 export function CartProvider({ children }: { children: ReactNode }) {
+  const { getProduct } = useCatalog();
   const [cart, setCart] = useState<CartItem[]>([]);
   const [wishlist, setWishlist] = useState<string[]>([]);
   const [hydrated, setHydrated] = useState(false);
@@ -59,8 +61,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const clearCart = useCallback(() => setCart([]), []);
 
   const cartItems = useMemo(
-    () => cart.map(i => ({ ...i, product: products.find(p => p.id === i.id)! })).filter(i => i.product),
-    [cart]
+    () => cart.map(i => ({ ...i, product: getProduct(i.id)! })).filter(i => i.product),
+    [cart, getProduct]
   );
   const subtotal = useMemo(() => cartItems.reduce((s, i) => s + i.product.price * i.qty, 0), [cartItems]);
   const cartCount = cartItems.reduce((s, i) => s + i.qty, 0);
