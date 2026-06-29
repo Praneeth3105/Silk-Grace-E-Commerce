@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { products, type Product } from "./products";
+import type { Product } from "./products";
+import { useCatalog } from "./catalog";
 
 type CartItem = { id: string; qty: number };
 
